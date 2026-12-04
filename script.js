@@ -106,11 +106,14 @@ async function loadData(){
       const v=i=>c[i]?.v??"";
       return {id:v(0),category:v(1),type:v(2),grade:v(3),nameJa:v(4),nameKo:v(5),front:v(6),back:v(7)};
     };
-    // A2:H 범위의 카드 데이터만 사용합니다. 빈 행은 앞/뒷면 이미지가 없어 자동으로 제외됩니다.
+    // B:D(카테고리, 타입, 등급)와 앞/뒷면 이미지가 모두 입력된 카드만 표시합니다.
     const rows=json.table.rows;
     cards=rows
       .map(parseRow)
-      .filter(card=>hasImageUrl(card.front)&&hasImageUrl(card.back));
+      .filter(card=>
+        [card.category,card.type,card.grade].every(value=>String(value??"").trim()!=="")&&
+        hasImageUrl(card.front)&&hasImageUrl(card.back)
+      );
     buildFilters();
     updateCollectionCount();
     render();
