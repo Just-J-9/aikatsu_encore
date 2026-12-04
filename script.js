@@ -621,7 +621,8 @@ function render(){
     // n탄 안에서 타입이 바뀌거나 프로모션/등록 카드 묶음이 시작되면 새 바인더 페이지에서 시작합니다.
     if(!numberedSeason||cardSeason!==previousSeason)previousSuit=null;
     const typeChanged=numberedSeason&&currentSuit&&previousSuit&&currentSuit!==previousSuit;
-    const startsNewSection=(cardSeason==="프로모션"&&previousSeason!=="프로모션")
+    const startsNewSection=(numberedSeason&&cardSeason!==previousSeason)
+      ||(cardSeason==="프로모션"&&previousSeason!=="프로모션")
       ||(card.registered&&previousSeason!=="등록된 카드");
     const startsNewPage=layoutSlotCount>0&&(typeChanged||startsNewSection);
     if(startsNewPage){
