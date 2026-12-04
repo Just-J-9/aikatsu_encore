@@ -591,13 +591,13 @@ function groupSimilarNamedCards(source){
   const fixedSetIds=new Set(["E1-05","E1-06","E1-07","E1-08"]);
   const familyKeyFor=card=>{
     const season=card.registered?"등록된 카드":seasonForId(card.id);
-    const id=String(card.id||"").normalize("NFKC").toUpperCase().replace(/\\s+/g,"");
+    const id=String(card.id||"").normalize("NFKC").toUpperCase().replace(/\s+/g,"");
     if(!card.registered&&fixedSetIds.has(id))return season+"::E1-05~E1-08";
     const name=String(card.nameKo||card.nameJa||"")
       .normalize("NFKC")
-      .replace(/[·・,，.。!?！？()[\\]{}「」『』]/g," ")
+      .replace(/[·・,，.。!?！？()[\]{}「」『』]/g," ")
       .trim()
-      .replace(/\\s+/g," ");
+      .replace(/\s+/g," ");
     const words=name.split(" ").filter(Boolean);
     if(words.length<2)return "";
     return season+"::"+words.slice(0,2).join(" ");
