@@ -586,18 +586,27 @@ function registeredCardsForBinder(){
     };
   });
 }
-// 같은 코디명(앞의 두 단어)이 반복되는 카드는 한 묶음으로 모읍니다.
+// 같은 코디명 또는 지정된 카드 번호 세트를 한 묶음으로 모읍니다.
 function groupSimilarNamedCards(source){
+  const fixedSetIds=new Set(["E1-05","E1-06","E1-07","E1-08"]);
   const familyKeyFor=card=>{
     const season=card.registered?"등록된 카드":seasonForId(card.id);
+    const id=String(card.id||"").normalize("NFKC").toUpperCase().replace(/\\s+/g,"");
+    if(!card.registered&&fixedSetIds.has(id))return season+"::E1-05~E1-08";
     const name=String(card.nameKo||card.nameJa||"")
       .normalize("NFKC")
-      .replace(/[·・,，.。!?！？()[\]{}「」『』]/g," ")
+      .replace(/[·・,，.。!?！？()[\\]{}「」『』]/g," ")
       .trim()
-      .replace(/\s+/g," ");
+      .replace(/\\s+/g," ");
     const words=name.split(" ").filter(Boolean);
     if(words.length<2)return "";
     return season+"::"+words.slice(0,2).join(" ");
+  };
+  const categoryRank=card=>{
+    const category=normalize(card.category);
+    const order=["원피스","상의","하의","슈즈","액세서리","악세서리"];
+    const rank=order.indexOf(category);
+    return rank<0?order.length:rank;
   };
   const groups=new Map();
   source.forEach(card=>{
@@ -606,7 +615,7 @@ function groupSimilarNamedCards(source){
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push(card);
   });
-  // 한 페이지(최대 4장)에 담을 수 있는 2~4장 묶음만 재배치합니다.
+  // 한 페이지에 들어가는 2~4장 묶음을 모으고, 코디 파츠 순서로 정렬합니다.
   const eligible=new Map([...groups].filter(([,items])=>items.length>=2&&items.length<=4));
   const emitted=new Set();
   const ordered=[];
@@ -619,7 +628,8 @@ function groupSimilarNamedCards(source){
     }
     if(emitted.has(key))return;
     emitted.add(key);
-    eligible.get(key).forEach(member=>{
+    const members=[...eligible.get(key)].sort((left,right)=>categoryRank(left)-categoryRank(right));
+    members.forEach(member=>{
       ordered.push(member);
       familyByCard.set(member,key);
     });
