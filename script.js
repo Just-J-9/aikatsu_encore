@@ -586,6 +586,47 @@ function registeredCardsForBinder(){
     };
   });
 }
+// 같은 코디명(앞의 두 단어)이 반복되는 카드는 한 묶음으로 모읍니다.
+function groupSimilarNamedCards(source){
+  const familyKeyFor=card=>{
+    const season=card.registered?"등록된 카드":seasonForId(card.id);
+    const name=String(card.nameKo||card.nameJa||"")
+      .normalize("NFKC")
+      .replace(/[·・,，.。!?！？()[\]{}「」『』]/g," ")
+      .trim()
+      .replace(/\s+/g," ");
+    const words=name.split(" ").filter(Boolean);
+    if(words.length<2)return "";
+    return season+"::"+words.slice(0,2).join(" ");
+  };
+  const groups=new Map();
+  source.forEach(card=>{
+    const key=familyKeyFor(card);
+    if(!key)return;
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(card);
+  });
+  // 한 페이지(최대 4장)에 담을 수 있는 2~4장 묶음만 재배치합니다.
+  const eligible=new Map([...groups].filter(([,items])=>items.length>=2&&items.length<=4));
+  const emitted=new Set();
+  const ordered=[];
+  const familyByCard=new Map();
+  source.forEach(card=>{
+    const key=familyKeyFor(card);
+    if(!eligible.has(key)){
+      ordered.push(card);
+      return;
+    }
+    if(emitted.has(key))return;
+    emitted.add(key);
+    eligible.get(key).forEach(member=>{
+      ordered.push(member);
+      familyByCard.set(member,key);
+    });
+  });
+  return {cards:ordered,familyByCard};
+}
+
 function filtered(){
   const q=$( "search").value.trim().toLowerCase();
   const source=seasonFilter==="등록된 카드"?registeredCardsForBinder():cards;
@@ -608,19 +649,43 @@ function render(){
   const grid=$("grid");
   grid.innerHTML="";
   // 카드 상태 변경이나 필터 재렌더링 후에도 현재 페이지를 유지합니다.
-  const list=filtered();
+  const grouped=groupSimilarNamedCards(filtered());
+  const list=grouped.cards;
+  const familyByCard=grouped.familyByCard;
   visibleCards=list;
   let previousSuit=null;
   let previousSeason=null;
+  let previousFamily=null;
   let layoutSlotCount=0;
   list.forEach((card,index)=>{
     const cardSeason=card.registered?"등록된 카드":seasonForId(card.id);
     const numberedSeason=/^[0-9]+탄$/.test(cardSeason);
     const currentSuit=suitForType(card.type);
+    const family=familyByCard.get(card)||null;
+    const familyStarts=family&&family!==previousFamily;
+    const familyEnds=previousFamily&&family!==previousFamily;
 
-    // n탄 안에서 타입이 바뀌거나 프로모션/등록 카드 묶음이 시작되면 새 바인더 페이지에서 시작합니다.
+    // 코디명 묶음은 한 페이지를 우선 사용하고, 묶음 내부에서는 타입 변경으로 페이지를 나누지 않습니다.
+    if(familyStarts&&layoutSlotCount%4!==0){
+      while(layoutSlotCount%4!==0){
+        const gap=document.createElement("div");
+        gap.className="card-page-gap";
+        grid.lastElementChild.appendChild(gap);
+        layoutSlotCount++;
+      }
+    }else if(!family&&familyEnds&&layoutSlotCount%4!==0){
+      while(layoutSlotCount%4!==0){
+        const gap=document.createElement("div");
+        gap.className="card-page-gap";
+        grid.lastElementChild.appendChild(gap);
+        layoutSlotCount++;
+      }
+    }
+
+    // 기존 탄/프로모션/등록 카드의 페이지 시작 규칙은 유지합니다.
     if(!numberedSeason||cardSeason!==previousSeason)previousSuit=null;
-    const typeChanged=numberedSeason&&currentSuit&&previousSuit&&currentSuit!==previousSuit;
+    const typeChanged=numberedSeason&&currentSuit&&previousSuit&&currentSuit!==previousSuit
+      &&!(family&&family===previousFamily);
     const startsNewSection=(numberedSeason&&cardSeason!==previousSeason)
       ||(cardSeason==="프로모션"&&previousSeason!=="프로모션")
       ||(card.registered&&previousSeason!=="등록된 카드");
@@ -645,6 +710,7 @@ function render(){
     if(index===0||startsNewPage)el.classList.add("card-type-row-start");
     if(numberedSeason)previousSuit=currentSuit||previousSuit;
     previousSeason=cardSeason;
+    previousFamily=family;
     const accessory=isAccessory(card);
     const heart=isWishlisted(card);
     el.innerHTML=`<div class="card-image${accessory?" accessory-card":""}">
