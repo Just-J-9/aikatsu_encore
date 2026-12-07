@@ -598,88 +598,51 @@ function registeredCardsForBinder(){
   });
 }
 // 이름의 공통 단어와 반복되는 2장 패턴을 기준으로 코디 세트를 묶습니다.
+// 카드 번호 순서와 지정된 카테고리 코디 패턴을 기준으로 페이지 세트를 구성합니다.
 function groupSimilarNamedCards(source){
-  // 기본 나열은 카드 ID 순서(E1-01, E1-02 ... E2-01 ...)를 따릅니다.
-  source=[...source].sort((a,b)=>String(a.id||"").localeCompare(String(b.id||""),"en",{numeric:true,sensitivity:"base"}));
-  const fixedSetIds=new Set(["E1-05","E1-06","E1-07","E1-08"]);
+  const isStarred=card=>String(card.id||"").trim().endsWith("★");
+  const baseId=card=>String(card.id||"").trim().replace(/★$/,"");
+  source=[...source].sort((a,b)=>{
+    const starOrder=Number(isStarred(a))-Number(isStarred(b));
+    if(starOrder!==0)return starOrder;
+    return baseId(a).localeCompare(baseId(b),"en",{numeric:true,sensitivity:"base"});
+  });
+
   const seasonOf=card=>card.registered?"등록된 카드":seasonForId(card.id);
   const categoryOf=card=>normalize(card.category);
-  const parent=source.map((_,index)=>index);
-  const find=index=>{
-    while(parent[index]!==index){
-      parent[index]=parent[parent[index]];
-      index=parent[index];
-    }
-    return index;
-  };
-  const unite=(left,right)=>{
-    const a=find(left),b=find(right);
-    if(a!==b)parent[b]=a;
-  };
-  const isOnePieceShoesPair=items=>items.map(item=>categoryOf(item.card)).join("|")==="원피스|슈즈|원피스|슈즈";
-  const isRepeatedNamePair=items=>{
-    const names=items.map(item=>normalize(displayName(item.card.nameKo||item.card.nameJa||"")));
-    return !!names[0]&&names[0]!==names[1]&&names[0]===names[2]&&names[1]===names[3];
-  };
-
-  // 따옴표로 표시한 공통 문구가 같은 카드끼리만 같은 세트로 분류합니다.
-  // 따옴표 자체는 화면에 표시하지 않으며, 카드의 기본 나열 순서는 시트 행 순서를 따릅니다.
-  const markerKeys=source.map(quotedGroupKey);
-  for(let left=0;left<source.length;left++){
-    const leftId=String(source[left].id||"").normalize("NFKC").toUpperCase().replace(/\\s+/g,"");
-    if(!source[left].registered&&fixedSetIds.has(leftId)){
-      for(let right=left+1;right<source.length;right++){
-        const rightId=String(source[right].id||"").normalize("NFKC").toUpperCase().replace(/\\s+/g,"");
-        if(!source[right].registered&&fixedSetIds.has(rightId)&&seasonOf(source[left])===seasonOf(source[right]))unite(left,right);
-      }
-    }
-    if(!markerKeys[left])continue;
-    for(let right=left+1;right<source.length;right++){
-      if(seasonOf(source[left])===seasonOf(source[right])&&markerKeys[left]===markerKeys[right])unite(left,right);
-    }
-  }
-
-  // 기존에 지정한 원피스/슈즈 및 A/B/A/B 네 장 규칙은 유지합니다.
-  for(let index=0;index+3<source.length;index++){
-    const items=source.slice(index,index+4).map((card,offset)=>({card,index:index+offset}));
-    if(!items.every(item=>seasonOf(item.card)===seasonOf(items[0].card)))continue;
-    if(isOnePieceShoesPair(items)||isRepeatedNamePair(items)){
-      for(let offset=1;offset<4;offset++)unite(index,index+offset);
-    }
-  }
-
-  const components=new Map();
-  source.forEach((card,index)=>{
-    const root=find(index);
-    if(!components.has(root))components.set(root,[]);
-    components.get(root).push({card,index});
-  });
-  const groups=[...components.values()].sort((a,b)=>a[0].index-b[0].index);
   const familyByCard=new Map();
-  let groupIndex=0;
-  while(groupIndex<groups.length){
-    // 인접한 세트의 카드 수 합계가 4장이면 기존처럼 한 페이지에 배치합니다.
-    let packEnd=groupIndex;
-    let packSize=0;
-    while(packEnd<groups.length&&seasonOf(groups[packEnd][0].card)===seasonOf(groups[groupIndex][0].card)&&packSize+groups[packEnd].length<=4){
-      packSize+=groups[packEnd].length;
-      packEnd++;
-      if(packSize===4)break;
+  const categories=source.map(categoryOf);
+  const sameSeason=(start,length)=>source.slice(start,start+length).every(card=>seasonOf(card)===seasonOf(source[start]));
+  const matches=(start,pattern)=>{
+    if(start+pattern.length>source.length||!sameSeason(start,pattern.length))return false;
+    return pattern.every((category,offset)=>categories[start+offset]===normalize(category));
+  };
+  const patterns=[
+    ["원피스","상의","하의","슈즈"],
+    ["상의","하의","슈즈","원피스"],
+    ["원피스","슈즈","원피스","슈즈"],
+    ["원피스","슈즈","풀코디","풀코디★"],
+    ["풀코디","풀코디★","풀코디","풀코디★"]
+  ];
+  let index=0;
+  let familyIndex=0;
+  while(index<source.length){
+    let matchedLength=0;
+    for(const pattern of patterns){
+      if(matches(index,pattern)){matchedLength=pattern.length;break;}
     }
-    if(packSize===4){
-      const key=seasonOf(groups[groupIndex][0].card)+"::page-set::"+groups[groupIndex][0].index;
-      for(let i=groupIndex;i<packEnd;i++)groups[i].forEach(item=>familyByCard.set(item.card,key));
-      groupIndex=packEnd;
-      continue;
-    }
-    const items=groups[groupIndex];
-    const isSet=items.length>=2&&items.length<=4;
-    const key=isSet?seasonOf(items[0].card)+"::set::"+items[0].index:null;
-    if(key)items.forEach(item=>familyByCard.set(item.card,key));
-    groupIndex++;
-  }
+    // 상의 / 하의 / 슈즈 세트는 각각 별도 페이지에서 시작하도록 묶습니다.
+    if(!matchedLength&&matches(index,["상의","하의","슈즈"]))matchedLength=3;
 
-  return {cards:[...source],familyByCard};
+    if(matchedLength){
+      const key=seasonOf(source[index])+"::category-set::"+(familyIndex++);
+      for(let offset=0;offset<matchedLength;offset++)familyByCard.set(source[index+offset],key);
+      index+=matchedLength;
+    }else{
+      index++;
+    }
+  }
+  return {cards:source,familyByCard};
 }
 function filtered(){
   const q=$( "search").value.trim().toLowerCase();
@@ -739,7 +702,7 @@ function render(){
     // 기존 탄/프로모션/등록 카드의 페이지 시작 규칙은 유지합니다.
     if(!numberedSeason||cardSeason!==previousSeason)previousSuit=null;
     // n탄 안에서는 코디 세트 여부와 관계없이 타입이 바뀌면 새 페이지에서 시작합니다.
-    const typeChanged=numberedSeason&&currentSuit&&previousSuit&&currentSuit!==previousSuit;
+    const typeChanged=numberedSeason&&currentSuit&&previousSuit&&currentSuit!==previousSuit&&!(family&&family===previousFamily);
     const startsNewSection=(numberedSeason&&cardSeason!==previousSeason)
       ||(cardSeason==="프로모션"&&previousSeason!=="프로모션")
       ||(card.registered&&previousSeason!=="등록된 카드");
