@@ -79,6 +79,17 @@ function esc(v){
 function normalize(v){
   return String(v??"").normalize("NFKC").replace(/\s+/g,"").trim().toLowerCase();
 }
+function displayName(value){
+  return String(value??"").replace(/["“”]/g,"").trim();
+}
+function quotedGroupKey(card){
+  const values=[card.nameKo,card.nameJa].filter(Boolean).map(value=>String(value));
+  for(const value of values){
+    const match=value.match(/["“]([^"”]+)["”]/);
+    if(match&&match[1].trim())return normalize(match[1]);
+  }
+  return "";
+}
 
 function isAccessory(card){
   const isAccessoryLabel=value=>["악세서리","액세서리"].includes(normalize(value));
