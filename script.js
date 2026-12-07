@@ -744,7 +744,7 @@ function render(){
     const familyStarts=family&&family!==previousFamily;
     const familyEnds=previousFamily&&family!==previousFamily;
 
-    // 코디명 묶음은 한 페이지를 우선 사용하고, 묶음 내부에서는 타입 변경으로 페이지를 나누지 않습니다.
+    // 서로 다른 코디 세트는 페이지 경계에서 시작합니다. 한 페이지에 맞춰 묶인 세트들은 같은 경계를 공유합니다.
     if(familyStarts&&layoutSlotCount%4!==0){
       while(layoutSlotCount%4!==0){
         const gap=document.createElement("div");
@@ -763,8 +763,8 @@ function render(){
 
     // 기존 탄/프로모션/등록 카드의 페이지 시작 규칙은 유지합니다.
     if(!numberedSeason||cardSeason!==previousSeason)previousSuit=null;
-    const typeChanged=numberedSeason&&currentSuit&&previousSuit&&currentSuit!==previousSuit
-      &&!(family&&family===previousFamily);
+    // n탄 안에서는 코디 세트 여부와 관계없이 타입이 바뀌면 새 페이지에서 시작합니다.
+    const typeChanged=numberedSeason&&currentSuit&&previousSuit&&currentSuit!==previousSuit;
     const startsNewSection=(numberedSeason&&cardSeason!==previousSeason)
       ||(cardSeason==="프로모션"&&previousSeason!=="프로모션")
       ||(card.registered&&previousSeason!=="등록된 카드");
