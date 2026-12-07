@@ -616,7 +616,6 @@ function groupSimilarNamedCards(source){
     const a=find(left),b=find(right);
     if(a!==b)parent[b]=a;
   };
-  const explicitRoots=new Set();
   const seasonKey=card=>seasonOf(card);
   const isOnePieceShoesPair=cards=>
     categoryOf(cards[0])==="원피스"&&categoryOf(cards[1])==="슈즈"&&
@@ -631,7 +630,6 @@ function groupSimilarNamedCards(source){
     if(!window.every(card=>seasonKey(card)===seasonKey(window[0])))continue;
     if(isOnePieceShoesPair(window)||isRepeatedNamePair(window)){
       for(let offset=1;offset<4;offset++)unite(index,index+offset);
-      explicitRoots.add(find(index));
     }
   }
   // 두 단어 또는 세 단어가 연속해서 겹치는 이름을 같은 세트로 연결합니다.
