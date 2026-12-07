@@ -679,7 +679,7 @@ function groupSimilarNamedCards(source){
     // 1+3, 2+2, 3+1처럼 인접한 세트들의 카드 수 합계가 4장이면 한 페이지에 배치합니다.
     let packEnd=groupIndex;
     let packSize=0;
-    while(packEnd<groups.length&&packSize+groups[packEnd].length<=4){
+    while(packEnd<groups.length&&seasonKey(groups[packEnd][0].card)===seasonKey(groups[groupIndex][0].card)&&packSize+groups[packEnd].length<=4){
       packSize+=groups[packEnd].length;
       packEnd++;
       if(packSize===4)break;
