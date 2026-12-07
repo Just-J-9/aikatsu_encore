@@ -624,11 +624,12 @@ function groupSimilarNamedCards(source){
     const names=items.map(item=>normalizedName(item.card));
     return !!names[0]&&names[0]!==names[1]&&names[0]===names[2]&&names[1]===names[3];
   };
-  // 같은 탄 안에서 이름의 연속된 단어 3개 이상이 일치하면 같은 세트로 묶습니다.
+  // 같은 탄 안에서 이름의 연속된 단어 2개 이상이 일치하면 같은 세트로 묶습니다.
+  // '핑크 스테이지', '핑크 블러섬', '오로라 키스'처럼 두 단어로 된 코디 고유명이 있어 2개부터 비교합니다.
   const phraseSet=card=>{
     const words=tokensOf(card);
     const phrases=new Set();
-    for(let size=3;size<=words.length;size++){
+    for(let size=2;size<=words.length;size++){
       for(let index=0;index+size<=words.length;index++){
         phrases.add(words.slice(index,index+size).join(" "));
       }
@@ -670,7 +671,11 @@ function groupSimilarNamedCards(source){
   });
   const groups=[...components.values()].sort((a,b)=>a[0].index-b[0].index).map(items=>{
     const explicit=items.length===4&&(isOnePieceShoesPair(items)||isRepeatedNamePair(items));
-    return explicit?items:[...items].sort((a,b)=>categoryRank(a.card)-categoryRank(b.card)||a.index-b.index);
+    // 같은 4장 순서가 두 번 반복된 오로라 키스 8장은 입력된 나열 순서를 그대로 유지합니다.
+    const repeatedFour=items.length===8&&items.slice(0,4).every((item,index)=>
+      normalizedName(item.card)===normalizedName(items[index+4].card)
+    );
+    return explicit||repeatedFour?items:[...items].sort((a,b)=>categoryRank(a.card)-categoryRank(b.card)||a.index-b.index);
   });
   const ordered=[];
   const familyByCard=new Map();
