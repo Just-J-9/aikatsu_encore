@@ -233,7 +233,7 @@ function buildCoordinateOptions(){
         option.type="button";
         option.className="coordinate-option";
         option.innerHTML=`<img class="${isAccessory(card)?"coordinate-accessory-thumb":""}" src="${esc(card.front)}" alt="" loading="lazy">
-          <span class="coordinate-option-name">${esc(card.nameKo||card.nameJa||"이름 없음")}</span>`;
+          <span class="coordinate-option-name">${esc(displayName(card.nameKo||card.nameJa||"이름 없음"))}</span>`;
         option.addEventListener("click",()=>{
           if(slot.category==="상의"&&isOnePiece(card))coordinateSlots[1].selected="";
           if(slot.category==="하의"&&isOnePiece(getCoordinateCard(coordinateSlots[0])))coordinateSlots[0].selected="";
@@ -277,7 +277,7 @@ function updateCoordinatePicker(slot,card){
   }
   picker.removeAttribute("aria-label");
   if(card){
-    picker.innerHTML=`<span class="coordinate-picker-current"><img class="${isAccessory(card)?"coordinate-accessory-thumb":""}" src="${esc(card.front)}" alt="">${esc(card.nameKo||card.nameJa||"이름 없음")}</span><span>⌄</span>`;
+    picker.innerHTML=`<span class="coordinate-picker-current"><img class="${isAccessory(card)?"coordinate-accessory-thumb":""}" src="${esc(card.front)}" alt="">${esc(displayName(card.nameKo||card.nameJa||"이름 없음"))}</span><span>⌄</span>`;
   }else picker.innerHTML=`<span class="coordinate-picker-current">선택 없음</span><span>⌄</span>`;
 }
 function renderCoordinatePreview(slot){
@@ -293,9 +293,9 @@ function renderCoordinatePreview(slot){
   preview.className="coordinate-preview";
   const accessory=isAccessory(card);
   preview.innerHTML=`${accessory
-    ? `<div class="coordinate-image-frame coordinate-accessory-frame"><img class="coordinate-card-image coordinate-accessory-image" src="${esc(card.front)}" alt="${esc(card.nameKo||card.nameJa||slot.category)}"></div>`
-    : `<img class="coordinate-card-image" src="${esc(card.front)}" alt="${esc(card.nameKo||card.nameJa||slot.category)}">`}
-    <div class="coordinate-card-name">${esc(card.nameKo||card.nameJa||"이름 없음")}</div>`;
+    ? `<div class="coordinate-image-frame coordinate-accessory-frame"><img class="coordinate-card-image coordinate-accessory-image" src="${esc(card.front)}" alt="${esc(displayName(card.nameKo||card.nameJa||slot.category))}"></div>`
+    : `<img class="coordinate-card-image" src="${esc(card.front)}" alt="${esc(displayName(card.nameKo||card.nameJa||slot.category))}">`}
+    <div class="coordinate-card-name">${esc(displayName(card.nameKo||card.nameJa||"이름 없음"))}</div>`;
 }
 function currentCoordinateIds(){
   return coordinateSlots.map(slot=>String(slot.selected||""));
@@ -340,8 +340,8 @@ function renderSavedCoordinates(){
       item.className="saved-coordinate-card";
       if(card){
         item.innerHTML=`${isAccessory(card)
-          ? `<div class="saved-coordinate-image-frame coordinate-accessory-frame"><img src="${esc(card.front)}" alt="${esc(card.nameKo||card.nameJa||"카드")}" class="coordinate-accessory-image ${isOwned(card)?"":"unowned-image"}"></div>`
-          : `<img src="${esc(card.front)}" alt="${esc(card.nameKo||card.nameJa||"카드")}" class="${isOwned(card)?"":"unowned-image"}">`}<span>${esc(card.nameKo||card.nameJa||"이름 없음")}</span>`;
+          ? `<div class="saved-coordinate-image-frame coordinate-accessory-frame"><img src="${esc(card.front)}" alt="${esc(displayName(card.nameKo||card.nameJa||"카드"))}" class="coordinate-accessory-image ${isOwned(card)?"":"unowned-image"}"></div>`
+          : `<img src="${esc(card.front)}" alt="${esc(displayName(card.nameKo||card.nameJa||"카드"))}" class="${isOwned(card)?"":"unowned-image"}">`}<span>${esc(displayName(card.nameKo||card.nameJa||"이름 없음"))}</span>`;
       }else item.innerHTML='<div class="saved-coordinate-image-frame saved-coordinate-empty-image" aria-label="선택 없음"></div><span>선택 없음</span>';
       cardsRow.appendChild(item);
     });
@@ -485,7 +485,7 @@ function renderPreviousCards(){
     const image=document.createElement("img");
     image.className="previous-series-card-image";
     if(["액세서리","악세서리"].includes(card.category))image.classList.add("previous-accessory-card-image");
-    image.alt=card.name;
+    image.alt=displayName(card.name);
     // 외부 사이트의 핫링크 차단을 피하도록 Referer를 보내지 않습니다.
     image.referrerPolicy="no-referrer";
     if(card.image instanceof Blob){
@@ -505,10 +505,10 @@ function renderPreviousCards(){
     name.className="previous-series-card-name";
     const nameJa=document.createElement("div");
     nameJa.className="previous-series-card-name-ja";
-    nameJa.textContent=card.nameJa||card.name||"";
+    nameJa.textContent=displayName(card.nameJa||card.name||"");
     const nameKo=document.createElement("div");
     nameKo.className="previous-series-card-name-ko";
-    nameKo.textContent=card.nameKo||card.name||"";
+    nameKo.textContent=displayName(card.nameKo||card.name||"");
     name.append(nameJa,nameKo);
     const category=document.createElement("span");
     category.className="previous-series-card-category";
@@ -590,19 +590,7 @@ function registeredCardsForBinder(){
 function groupSimilarNamedCards(source){
   const fixedSetIds=new Set(["E1-05","E1-06","E1-07","E1-08"]);
   const seasonOf=card=>card.registered?"등록된 카드":seasonForId(card.id);
-  const normalizedName=card=>String(card.nameKo||card.nameJa||"")
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[·・,，.。!?！？()[\]{}「」『』]/g," ")
-    .trim()
-    .replace(/\s+/g," ");
-  const tokensOf=card=>normalizedName(card).split(" ").filter(Boolean);
   const categoryOf=card=>normalize(card.category);
-  const categoryRank=card=>{
-    const order=["원피스","상의","하의","슈즈","액세서리","악세서리"];
-    const rank=order.indexOf(categoryOf(card));
-    return rank<0?order.length:rank;
-  };
   const parent=source.map((_,index)=>index);
   const find=index=>{
     while(parent[index]!==index){
@@ -615,101 +603,70 @@ function groupSimilarNamedCards(source){
     const a=find(left),b=find(right);
     if(a!==b)parent[b]=a;
   };
-  const seasonKey=card=>seasonOf(card);
-  const isOnePieceShoesPair=items=>{
-    const categories=items.map(item=>categoryOf(item.card));
-    return categories.join("|")==="원피스|슈즈|원피스|슈즈";
-  };
+  const isOnePieceShoesPair=items=>items.map(item=>categoryOf(item.card)).join("|")==="원피스|슈즈|원피스|슈즈";
   const isRepeatedNamePair=items=>{
-    const names=items.map(item=>normalizedName(item.card));
+    const names=items.map(item=>normalize(displayName(item.card.nameKo||item.card.nameJa||"")));
     return !!names[0]&&names[0]!==names[1]&&names[0]===names[2]&&names[1]===names[3];
   };
-  // 같은 탄 안에서 이름의 연속된 단어 2개 이상이 일치하면 같은 세트로 묶습니다.
-  // '핑크 스테이지', '핑크 블러섬', '오로라 키스'처럼 두 단어로 된 코디 고유명이 있어 2개부터 비교합니다.
-  const phraseSet=card=>{
-    const words=tokensOf(card);
-    const phrases=new Set();
-    for(let size=2;size<=words.length;size++){
-      for(let index=0;index+size<=words.length;index++){
-        phrases.add(words.slice(index,index+size).join(" "));
-      }
-    }
-    return phrases;
-  };
-  const phraseSets=source.map(phraseSet);
+
+  // 따옴표로 표시한 공통 문구가 같은 카드끼리만 같은 세트로 분류합니다.
+  // 따옴표 자체는 화면에 표시하지 않으며, 카드의 기본 나열 순서는 시트 행 순서를 따릅니다.
+  const markerKeys=source.map(quotedGroupKey);
   for(let left=0;left<source.length;left++){
-    const leftId=String(source[left].id||"").normalize("NFKC").toUpperCase().replace(/\s+/g,"");
+    const leftId=String(source[left].id||"").normalize("NFKC").toUpperCase().replace(/\\s+/g,"");
     if(!source[left].registered&&fixedSetIds.has(leftId)){
       for(let right=left+1;right<source.length;right++){
-        const rightId=String(source[right].id||"").normalize("NFKC").toUpperCase().replace(/\s+/g,"");
-        if(!source[right].registered&&fixedSetIds.has(rightId)&&seasonKey(source[left])===seasonKey(source[right]))unite(left,right);
+        const rightId=String(source[right].id||"").normalize("NFKC").toUpperCase().replace(/\\s+/g,"");
+        if(!source[right].registered&&fixedSetIds.has(rightId)&&seasonOf(source[left])===seasonOf(source[right]))unite(left,right);
       }
     }
-    if(!phraseSets[left].size)continue;
+    if(!markerKeys[left])continue;
     for(let right=left+1;right<source.length;right++){
-      if(seasonKey(source[left])!==seasonKey(source[right]))continue;
-      let shared=false;
-      for(const phrase of phraseSets[left]){
-        if(phraseSets[right].has(phrase)){shared=true;break;}
-      }
-      if(shared)unite(left,right);
+      if(seasonOf(source[left])===seasonOf(source[right])&&markerKeys[left]===markerKeys[right])unite(left,right);
     }
   }
-  // 기존에 요청한 원피스/슈즈 및 A/B/A/B 네 장 패턴도 유지합니다.
+
+  // 기존에 지정한 원피스/슈즈 및 A/B/A/B 네 장 규칙은 유지합니다.
   for(let index=0;index+3<source.length;index++){
     const items=source.slice(index,index+4).map((card,offset)=>({card,index:index+offset}));
-    if(!items.every(item=>seasonKey(item.card)===seasonKey(items[0].card)))continue;
+    if(!items.every(item=>seasonOf(item.card)===seasonOf(items[0].card)))continue;
     if(isOnePieceShoesPair(items)||isRepeatedNamePair(items)){
       for(let offset=1;offset<4;offset++)unite(index,index+offset);
     }
   }
+
   const components=new Map();
   source.forEach((card,index)=>{
     const root=find(index);
     if(!components.has(root))components.set(root,[]);
     components.get(root).push({card,index});
   });
-  const groups=[...components.values()].sort((a,b)=>a[0].index-b[0].index).map(items=>{
-    const explicit=items.length===4&&(isOnePieceShoesPair(items)||isRepeatedNamePair(items));
-    // 같은 4장 순서가 두 번 반복된 오로라 키스 8장은 입력된 나열 순서를 그대로 유지합니다.
-    const repeatedFour=items.length===8&&items.slice(0,4).every((item,index)=>
-      normalizedName(item.card)===normalizedName(items[index+4].card)
-    );
-    return explicit||repeatedFour?items:[...items].sort((a,b)=>categoryRank(a.card)-categoryRank(b.card)||a.index-b.index);
-  });
-  const ordered=[];
+  const groups=[...components.values()].sort((a,b)=>a[0].index-b[0].index);
   const familyByCard=new Map();
   let groupIndex=0;
   while(groupIndex<groups.length){
-    // 1+3, 2+2, 3+1처럼 인접한 세트들의 카드 수 합계가 4장이면 한 페이지에 배치합니다.
+    // 인접한 세트의 카드 수 합계가 4장이면 기존처럼 한 페이지에 배치합니다.
     let packEnd=groupIndex;
     let packSize=0;
-    while(packEnd<groups.length&&seasonKey(groups[packEnd][0].card)===seasonKey(groups[groupIndex][0].card)&&packSize+groups[packEnd].length<=4){
+    while(packEnd<groups.length&&seasonOf(groups[packEnd][0].card)===seasonOf(groups[groupIndex][0].card)&&packSize+groups[packEnd].length<=4){
       packSize+=groups[packEnd].length;
       packEnd++;
       if(packSize===4)break;
     }
     if(packSize===4){
-      const key=seasonKey(groups[groupIndex][0].card)+"::page-set::"+groups[groupIndex][0].index;
-      for(let i=groupIndex;i<packEnd;i++){
-        groups[i].forEach(item=>{
-          ordered.push(item.card);
-          familyByCard.set(item.card,key);
-        });
-      }
+      const key=seasonOf(groups[groupIndex][0].card)+"::page-set::"+groups[groupIndex][0].index;
+      for(let i=groupIndex;i<packEnd;i++)groups[i].forEach(item=>familyByCard.set(item.card,key));
       groupIndex=packEnd;
       continue;
     }
     const items=groups[groupIndex];
     const isSet=items.length>=2&&items.length<=4;
-    const key=isSet?seasonKey(items[0].card)+"::set::"+items[0].index:null;
-    items.forEach(item=>{
-      ordered.push(item.card);
-      if(key)familyByCard.set(item.card,key);
-    });
+    const key=isSet?seasonOf(items[0].card)+"::set::"+items[0].index:null;
+    if(key)items.forEach(item=>familyByCard.set(item.card,key));
     groupIndex++;
   }
-  return {cards:ordered,familyByCard};
+
+  return {cards:[...source],familyByCard};
 }
 function filtered(){
   const q=$( "search").value.trim().toLowerCase();
@@ -802,7 +759,7 @@ function render(){
       <button class="card-heart${heart?" active":""}" type="button" aria-label="${heart?"위시리스트 해제":"위시리스트 체크"}" aria-pressed="${heart}" title="위시리스트 체크">${heart?"♥":"♡"}</button>
       <span class="card-season">${esc(card.registered?"등록된 카드":seasonForId(card.id))}</span>
       ${ownedCount(card)>0?`<span class="owned-quantity">X${ownedCount(card)}</span>`:""}
-    </div><div class="card-name">${esc(card.nameKo||card.nameJa||"이름 없음")}</div><div class="card-id">ID : ${esc(card.registered?(card.sourceId||"등록 카드"):card.id)}</div>
+    </div><div class="card-name">${esc(displayName(card.nameKo||card.nameJa||"이름 없음"))}</div><div class="card-id">ID : ${esc(card.registered?(card.sourceId||"등록 카드"):card.id)}</div>
 `;
     const quickWishlist=()=>toggleWishlist(card);
     el.querySelector(".card-heart").addEventListener("click",event=>{
@@ -952,8 +909,8 @@ function populateModal(card){
   $("detailBack").src=card.back||"";
   $("detailFront").classList.remove("accessory-detail");
   $("detailBack").classList.remove("accessory-detail");
-  $("detailKo").textContent=card.nameKo||"";
-  $("detailJa").textContent=card.nameJa||"";
+  $("detailKo").textContent=displayName(card.nameKo||"");
+  $("detailJa").textContent=displayName(card.nameJa||"");
   $("detailWishlistHeart").textContent=isWishlisted(card)?"♥":"♡";
   $("detailWishlistHeart").classList.toggle("active",isWishlisted(card));
   $("detailWishlistHeart").setAttribute("aria-pressed",String(isWishlisted(card)));
