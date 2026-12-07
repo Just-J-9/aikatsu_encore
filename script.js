@@ -599,6 +599,8 @@ function registeredCardsForBinder(){
 }
 // 이름의 공통 단어와 반복되는 2장 패턴을 기준으로 코디 세트를 묶습니다.
 function groupSimilarNamedCards(source){
+  // 기본 나열은 카드 ID 순서(E1-01, E1-02 ... E2-01 ...)를 따릅니다.
+  source=[...source].sort((a,b)=>String(a.id||"").localeCompare(String(b.id||""),"en",{numeric:true,sensitivity:"base"}));
   const fixedSetIds=new Set(["E1-05","E1-06","E1-07","E1-08"]);
   const seasonOf=card=>card.registered?"등록된 카드":seasonForId(card.id);
   const categoryOf=card=>normalize(card.category);
