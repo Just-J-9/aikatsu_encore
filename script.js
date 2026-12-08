@@ -604,15 +604,14 @@ function groupSimilarNamedCards(source){
   const baseId=card=>String(card.id||"").trim().replace(/★$/,"");
   const idParts=card=>{
     const id=baseId(card).toUpperCase();
-    const match=id.match(/^E(\\d+)[-_](\\d+)/);
+    const match=id.match(/^E(\d+)[-_](\d+)/);
     if(match)return {season:Number(match[1]),number:Number(match[2]),kind:0};
-    const promo=id.match(/^EP[-_]?(\\d+)/);
+    const promo=id.match(/^EP[-_]?(\d+)/);
     if(promo)return {season:Number.MAX_SAFE_INTEGER-1,number:Number(promo[1]),kind:1};
     return {season:Number.MAX_SAFE_INTEGER,number:0,kind:2};
   };
   const rangeOf=card=>{
     const parts=idParts(card);
-    // 번호는 4장 단위 범위로 나누고, 각 범위의 일반 카드 뒤에 별표 카드를 배치합니다.
     return parts.kind===0||parts.kind===1?Math.floor((parts.number-1)/4):0;
   };
   source=[...source].sort((a,b)=>{
