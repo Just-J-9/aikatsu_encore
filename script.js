@@ -602,7 +602,17 @@ function registeredCardsForBinder(){
 function groupSimilarNamedCards(source){
   const isStarred=card=>String(card.id||"").trim().endsWith("★");
   const baseId=card=>String(card.id||"").trim().replace(/★$/,"");
+  const seasonRank=card=>{
+    if(card.registered)return Number.MAX_SAFE_INTEGER;
+    const id=baseId(card).toUpperCase();
+    const numbered=id.match(/^E(\\d+)/);
+    if(numbered)return Number(numbered[1]);
+    if(id.startsWith("EP"))return Number.MAX_SAFE_INTEGER-1;
+    return Number.MAX_SAFE_INTEGER-2;
+  };
   source=[...source].sort((a,b)=>{
+    const seasonOrder=seasonRank(a)-seasonRank(b);
+    if(seasonOrder!==0)return seasonOrder;
     const starOrder=Number(isStarred(a))-Number(isStarred(b));
     if(starOrder!==0)return starOrder;
     return baseId(a).localeCompare(baseId(b),"en",{numeric:true,sensitivity:"base"});
