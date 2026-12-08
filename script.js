@@ -602,37 +602,46 @@ function registeredCardsForBinder(){
 function groupSimilarNamedCards(source){
   const isStarred=card=>String(card.id||"").trim().endsWith("★");
   const baseId=card=>String(card.id||"").trim().replace(/★$/,"");
-  const seasonRank=card=>{
-    if(card.registered)return Number.MAX_SAFE_INTEGER;
+  const idParts=card=>{
     const id=baseId(card).toUpperCase();
-    const numbered=id.match(/^E(\\d+)/);
-    if(numbered)return Number(numbered[1]);
-    if(id.startsWith("EP"))return Number.MAX_SAFE_INTEGER-1;
-    return Number.MAX_SAFE_INTEGER-2;
+    const match=id.match(/^E(\\d+)[-_](\\d+)/);
+    if(match)return {season:Number(match[1]),number:Number(match[2]),kind:0};
+    const promo=id.match(/^EP[-_]?(\\d+)/);
+    if(promo)return {season:Number.MAX_SAFE_INTEGER-1,number:Number(promo[1]),kind:1};
+    return {season:Number.MAX_SAFE_INTEGER,number:0,kind:2};
+  };
+  const rangeOf=card=>{
+    const parts=idParts(card);
+    // 번호는 4장 단위 범위로 나누고, 각 범위의 일반 카드 뒤에 별표 카드를 배치합니다.
+    return parts.kind===0||parts.kind===1?Math.floor((parts.number-1)/4):0;
   };
   source=[...source].sort((a,b)=>{
-    const seasonOrder=seasonRank(a)-seasonRank(b);
-    if(seasonOrder!==0)return seasonOrder;
+    const pa=idParts(a),pb=idParts(b);
+    if(pa.season!==pb.season)return pa.season-pb.season;
+    if(pa.kind!==pb.kind)return pa.kind-pb.kind;
+    const rangeOrder=rangeOf(a)-rangeOf(b);
+    if(rangeOrder!==0)return rangeOrder;
     const starOrder=Number(isStarred(a))-Number(isStarred(b));
     if(starOrder!==0)return starOrder;
     return baseId(a).localeCompare(baseId(b),"en",{numeric:true,sensitivity:"base"});
   });
 
   const seasonOf=card=>card.registered?"등록된 카드":seasonForId(card.id);
-  const categoryOf=card=>normalize(card.category);
+  const categoryOf=card=>{
+    const category=normalize(card.category);
+    return category==="악세서리"?"액세서리":category;
+  };
   const familyByCard=new Map();
   const categories=source.map(categoryOf);
   const sameSeason=(start,length)=>source.slice(start,start+length).every(card=>seasonOf(card)===seasonOf(source[start]));
   const matches=(start,pattern)=>{
     if(start+pattern.length>source.length||!sameSeason(start,pattern.length))return false;
-    return pattern.every((category,offset)=>categories[start+offset]===normalize(category));
+    return pattern.every((category,offset)=>categories[start+offset]===categoryOf({category}));
   };
   const patterns=[
-    ["원피스","상의","하의","슈즈"],
-    ["상의","하의","슈즈","원피스"],
-    ["원피스","슈즈","원피스","슈즈"],
-    ["원피스","슈즈","풀코디","풀코디★"],
-    ["풀코디","풀코디★","풀코디","풀코디★"]
+    ["상의","하의","슈즈","액세서리"],
+    ["상의","하의","슈즈"],
+    ["원피스","슈즈","원피스","슈즈"]
   ];
   let index=0;
   let familyIndex=0;
@@ -641,9 +650,6 @@ function groupSimilarNamedCards(source){
     for(const pattern of patterns){
       if(matches(index,pattern)){matchedLength=pattern.length;break;}
     }
-    // 상의 / 하의 / 슈즈 세트는 각각 별도 페이지에서 시작하도록 묶습니다.
-    if(!matchedLength&&matches(index,["상의","하의","슈즈"]))matchedLength=3;
-
     if(matchedLength){
       const key=seasonOf(source[index])+"::category-set::"+(familyIndex++);
       for(let offset=0;offset<matchedLength;offset++)familyByCard.set(source[index+offset],key);
