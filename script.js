@@ -638,12 +638,17 @@ function groupSimilarNamedCards(source){
   };
   const familyByCard=new Map();
 
-  // 프로모션 EP-003~EP-005는 시트의 카테고리 표기/정렬 상태와 관계없이 한 코디 세트로 고정합니다.
+  // 프로모션 EP-003~EP-006은 원피스 → 슈즈 → 액세서리 → 상의 순서의 한 페이지 코디 세트로 고정합니다.
   const compactId=card=>baseId(card).toUpperCase().replace(/[-_\\s]/g,"");
-  const promoFamilyCards=["EP003","EP004","EP005"].map(id=>source.find(card=>compactId(card)===id)).filter(Boolean);
-  if(promoFamilyCards.length===3){
-    const promoFamilyKey="프로모션::category-set::EP003-EP005";
+  const promoFamilyOrder=["EP003","EP004","EP005","EP006"];
+  const promoFamilyCards=promoFamilyOrder.map(id=>source.find(card=>compactId(card)===id)).filter(Boolean);
+  if(promoFamilyCards.length===4){
+    const promoFamilyKey="프로모션::category-set::EP003-EP006";
     promoFamilyCards.forEach(card=>familyByCard.set(card,promoFamilyKey));
+    // 카드 번호 순서가 곧 요청한 카테고리 순서이므로 이 네 장을 연속 배치합니다.
+    const positions=promoFamilyCards.map(card=>source.indexOf(card));
+    const ordered=promoFamilyCards;
+    positions.forEach((position,index)=>{source[position]=ordered[index];});
   }
 
   const categories=source.map(categoryOf);
