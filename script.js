@@ -614,15 +614,21 @@ function groupSimilarNamedCards(source){
     const parts=idParts(card);
     return parts.kind===0||parts.kind===1?Math.floor((parts.number-1)/4):0;
   };
+  const isPRCard=card=>normalize(card.grade)==="pr"||normalize(card.type)==="pr";
   source=[...source].sort((a,b)=>{
     const pa=idParts(a),pb=idParts(b);
     if(pa.season!==pb.season)return pa.season-pb.season;
     if(pa.kind!==pb.kind)return pa.kind-pb.kind;
-    const rangeOrder=rangeOf(a)-rangeOf(b);
-    if(rangeOrder!==0)return rangeOrder;
-    const starOrder=Number(isStarred(a))-Number(isStarred(b));
-    if(starOrder!==0)return starOrder;
-    return baseId(a).localeCompare(baseId(b),"en",{numeric:true,sensitivity:"base"});
+    // PR 카드만 4장 단위로 일반 카드 묶음 뒤에 ★ 카드를 배치합니다.
+    if(isPRCard(a)&&isPRCard(b)){
+      const rangeOrder=rangeOf(a)-rangeOf(b);
+      if(rangeOrder!==0)return rangeOrder;
+      const starOrder=Number(isStarred(a))-Number(isStarred(b));
+      if(starOrder!==0)return starOrder;
+    }
+    const idOrder=baseId(a).localeCompare(baseId(b),"en",{numeric:true,sensitivity:"base"});
+    if(idOrder!==0)return idOrder;
+    return Number(isStarred(a))-Number(isStarred(b));
   });
 
   const seasonOf=card=>card.registered?"등록된 카드":seasonForId(card.id);
@@ -640,6 +646,8 @@ function groupSimilarNamedCards(source){
   const patterns=[
     ["상의","하의","슈즈","액세서리"],
     ["상의","하의","슈즈"],
+    ["원피스","상의","하의","슈즈"],
+    ["상의","하의","슈즈","원피스"],
     ["원피스","슈즈","원피스","슈즈"]
   ];
   let index=0;
