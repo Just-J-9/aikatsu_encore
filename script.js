@@ -637,6 +637,15 @@ function groupSimilarNamedCards(source){
     return category==="악세서리"?"액세서리":category;
   };
   const familyByCard=new Map();
+
+  // 프로모션 EP-003~EP-005는 시트의 카테고리 표기/정렬 상태와 관계없이 한 코디 세트로 고정합니다.
+  const compactId=card=>baseId(card).toUpperCase().replace(/[-_\\s]/g,"");
+  const promoFamilyCards=["EP003","EP004","EP005"].map(id=>source.find(card=>compactId(card)===id)).filter(Boolean);
+  if(promoFamilyCards.length===3){
+    const promoFamilyKey="프로모션::category-set::EP003-EP005";
+    promoFamilyCards.forEach(card=>familyByCard.set(card,promoFamilyKey));
+  }
+
   const categories=source.map(categoryOf);
   const sameSeason=(start,length)=>source.slice(start,start+length).every(card=>seasonOf(card)===seasonOf(source[start]));
   const matches=(start,pattern)=>{
@@ -658,9 +667,13 @@ function groupSimilarNamedCards(source){
     for(const pattern of patterns){
       if(matches(index,pattern)){matchedLength=pattern.length;break;}
     }
-    if(matchedLength){
+    if(familyByCard.has(source[index])){
+      index++;
+    }else if(matchedLength){
       const key=seasonOf(source[index])+"::category-set::"+(familyIndex++);
-      for(let offset=0;offset<matchedLength;offset++)familyByCard.set(source[index+offset],key);
+      for(let offset=0;offset<matchedLength;offset++){
+        if(!familyByCard.has(source[index+offset]))familyByCard.set(source[index+offset],key);
+      }
       index+=matchedLength;
     }else{
       index++;
