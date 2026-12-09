@@ -1150,6 +1150,8 @@ $("seasonTabs").addEventListener("click",async event=>{
   const button=event.target.closest("[data-season]");
   if(!button)return;
   seasonFilter=button.dataset.season;
+  // 탄 구분 탭을 바꾸면 항상 첫 페이지부터 표시합니다.
+  currentPageIndex=0;
   if(seasonFilter==="등록된 카드"){
     await loadPreviousCards();
   }
