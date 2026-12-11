@@ -694,9 +694,27 @@ function groupSimilarNamedCards(source){
     setCards.forEach(card=>familyByCard.set(card,key));
   });
 
+  // 연속된 두 카드 번호가 각각 일반 카드와 ★ 카드로 2장씩 존재하면 네 장을 한 페이지 세트로 묶습니다.
+  // 예: E1-30, E1-30★, E1-31, E1-31★
+  const starPairSetAt=start=>{
+    if(start+4>source.length||!sameSeason(start,4))return false;
+    const a=source.slice(start,start+4);
+    const ids=a.map(baseId);
+    const flags=a.map(isStarred);
+    if(flags[0]||!flags[1]||flags[2]||!flags[3])return false;
+    if(ids[0]!==ids[1]||ids[2]!==ids[3])return false;
+    const first=idParts(a[0]),second=idParts(a[2]);
+    return first.kind===second.kind&&first.season===second.season&&second.number===first.number+1;
+  };
+
   while(index<source.length){
     if(familyByCard.has(source[index])){
       index++;
+      continue;
+    }
+    if(starPairSetAt(index)){
+      assignFamily(index,4);
+      index+=4;
       continue;
     }
     if(matchesFullCoordPattern(index)){
