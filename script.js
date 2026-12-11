@@ -677,7 +677,28 @@ function groupSimilarNamedCards(source){
     const key=seasonOf(source[start])+"::coord-set::"+(familyIndex++);
     for(let offset=0;offset<length;offset++)familyByCard.set(source[start+offset],key);
   };
+
+  // 프로모션의 지정 코디 세트는 카드 번호가 떨어져 있어도 같은 페이지에 연속 배치합니다.
+  const compactId=card=>baseId(card).toUpperCase().replace(/[-_\\s]/g,"");
+  const fixedPromoSets=[
+    ["EP003","EP004","EP005","EP006"],
+    ["EP050","EP051","EP052","EP076"]
+  ];
+  fixedPromoSets.forEach((ids,setIndex)=>{
+    const setCards=ids.map(id=>source.find(card=>compactId(card)===id));
+    if(setCards.some(card=>!card))return;
+    const firstPosition=Math.min(...setCards.map(card=>source.indexOf(card)));
+    source=source.filter(card=>!setCards.includes(card));
+    source.splice(firstPosition,0,...setCards);
+    const key="프로모션::fixed-coord-set::"+ids.join("-");
+    setCards.forEach(card=>familyByCard.set(card,key));
+  });
+
   while(index<source.length){
+    if(familyByCard.has(source[index])){
+      index++;
+      continue;
+    }
     if(matchesFullCoordPattern(index)){
       assignFamily(index,4);
       index+=4;
