@@ -640,7 +640,7 @@ function groupSimilarNamedCards(source){
   const categories=source.map(categoryOf);
   const nameWords=card=>{
     const value=String(card.nameKo||card.nameJa||"").normalize("NFKC").toLowerCase();
-    return new Set(value.split(/[\\s·・,，/()[\\]{}「」『』「」]+/).map(word=>word.replace(/[“”"'’]/g,"").trim()).filter(word=>word.length>=2));
+    return new Set(value.split(/[\s·・,，\/()[\]{}「」『』]+/).map(word=>word.replace(/[“”"'’]/g,"").trim()).filter(word=>word.length>=2));
   };
   const sharedNameWordCount=(a,b)=>{
     const first=nameWords(a),second=nameWords(b);
