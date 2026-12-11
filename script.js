@@ -679,7 +679,7 @@ function groupSimilarNamedCards(source){
   };
 
   // 프로모션의 지정 코디 세트는 카드 번호가 떨어져 있어도 같은 페이지에 연속 배치합니다.
-  const compactId=card=>baseId(card).toUpperCase().replace(/[-_\\s]/g,"");
+  const compactId=card=>baseId(card).toUpperCase().replace(/[-_\s]/g,"");
   const fixedPromoSets=[
     ["EP003","EP004","EP005","EP006"],
     ["EP050","EP051","EP052","EP076"]
