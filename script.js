@@ -694,8 +694,8 @@ function groupSimilarNamedCards(source){
     setCards.forEach(card=>familyByCard.set(card,key));
   });
 
-  // 연속된 두 카드 번호가 각각 일반 카드와 ★ 카드로 2장씩 존재하면 네 장을 한 페이지 세트로 묶습니다.
-  // 예: E1-30, E1-30★, E1-31, E1-31★
+  // 연속된 두 카드 번호의 일반/★ 카드를 찾아 올바른 순서로 재배치합니다.
+  // 등급별 기존 정렬 때문에 ★ 카드가 뒤로 밀려도 네 장을 연속 배치합니다.
   const starPairSetAt=start=>{
     if(start+4>source.length||!sameSeason(start,4))return false;
     const a=source.slice(start,start+4);
@@ -706,6 +706,37 @@ function groupSimilarNamedCards(source){
     const first=idParts(a[0]),second=idParts(a[2]);
     return first.kind===second.kind&&first.season===second.season&&second.number===first.number+1;
   };
+  const cardByBaseId=new Map();
+  source.forEach(card=>{
+    const key=baseId(card).toUpperCase();
+    if(!cardByBaseId.has(key))cardByBaseId.set(key,[]);
+    cardByBaseId.get(key).push(card);
+  });
+  const reorderedStarSets=[];
+  const consumedStarCards=new Set();
+  source.forEach(card=>{
+    if(consumedStarCards.has(card))return;
+    const parts=idParts(card);
+    if(parts.kind!==0) return;
+    const nextId="E"+parts.season+"-"+String(parts.number+1).padStart(String(parts.number).length,"0");
+    const current=cardByBaseId.get(baseId(card).toUpperCase())||[];
+    const next=cardByBaseId.get(nextId)||cardByBaseId.get(("E"+parts.season+"-"+(parts.number+1)).toUpperCase())||[];
+    const normalCurrent=current.find(item=>!isStarred(item));
+    const starCurrent=current.find(isStarred);
+    const normalNext=next.find(item=>!isStarred(item));
+    const starNext=next.find(isStarred);
+    if(normalCurrent&&starCurrent&&normalNext&&starNext){
+      const set=[normalCurrent,starCurrent,normalNext,starNext];
+      if(set.every(item=>seasonOf(item)===seasonOf(card))){
+        reorderedStarSets.push({cards:set,position:Math.min(...set.map(item=>source.indexOf(item)))});
+        set.forEach(item=>consumedStarCards.add(item));
+      }
+    }
+  });
+  reorderedStarSets.sort((a,b)=>a.position-b.position).forEach(({cards:set,position})=>{
+    source=source.filter(item=>!set.includes(item));
+    source.splice(Math.min(position,source.length),0,...set);
+  });
 
   while(index<source.length){
     if(familyByCard.has(source[index])){
