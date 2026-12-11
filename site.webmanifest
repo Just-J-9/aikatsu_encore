@@ -1,0 +1,23 @@
+{
+  "name": "아이카츠 앙코르",
+  "short_name": "아이카츠 앙코르",
+  "start_url": "/aikatsu_encore/",
+  "scope": "/aikatsu_encore/",
+  "display": "standalone",
+  "background_color": "#fff0f6",
+  "theme_color": "#ffe4ef",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "favicon.png",
+      "sizes": "64x64",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
