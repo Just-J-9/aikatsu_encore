@@ -663,6 +663,20 @@ function groupSimilarNamedCards(source){
     const sequence=source.slice(start,start+4).map(coordKind);
     return sequence.every(Boolean)&&sequence[0]==="full"&&sequence[1]==="premium"&&sequence[2]==="full"&&sequence[3]==="premium";
   };
+  // ER은 같은 타입(큐트/쿨/팝/섹시)의 두 장을 한 묶음으로 처리합니다.
+  const isERCard=card=>normalize(card.grade)==="er";
+  const sameERType=(a,b)=>normalize(a.type)===normalize(b.type);
+  const isERPairAt=start=>{
+    if(start+2>source.length||!sameSeason(start,2))return false;
+    const first=source[start],second=source[start+1];
+    return isERCard(first)&&isERCard(second)&&sameERType(first,second);
+  };
+  const isOnepieceShoesERSetAt=start=>{
+    if(start+4>source.length||!sameSeason(start,4))return false;
+    return categoryOf(source[start])==="원피스"
+      &&categoryOf(source[start+1])==="슈즈"
+      &&isERPairAt(start+2);
+  };
   const patterns=[
     ["상의","하의","슈즈","액세서리"],
     ["상의","하의","슈즈"],
@@ -765,6 +779,18 @@ function groupSimilarNamedCards(source){
   while(index<source.length){
     if(familyByCard.has(source[index])){
       index++;
+      continue;
+    }
+    // 원피스+슈즈 다음에 같은 타입의 ER 두 장이 오면 네 장을 한 페이지에 배치합니다.
+    if(isOnepieceShoesERSetAt(index)){
+      assignFamily(index,4);
+      index+=4;
+      continue;
+    }
+    // 나머지 ER도 같은 타입의 두 장씩 한 페이지 묶음으로 유지합니다.
+    if(isERPairAt(index)){
+      assignFamily(index,2);
+      index+=2;
       continue;
     }
     if(starPairSetAt(index)){
