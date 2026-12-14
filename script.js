@@ -604,9 +604,9 @@ function groupSimilarNamedCards(source){
   const baseId=card=>String(card.id||"").trim().replace(/★$/,"");
   const idParts=card=>{
     const id=baseId(card).toUpperCase();
-    const match=id.match(/^E(\\d+)[-_](\\d+)/);
+    const match=id.match(/^E([0-9]+)[-_]([0-9]+)/);
     if(match)return {season:Number(match[1]),number:Number(match[2]),kind:0};
-    const promo=id.match(/^EP[-_ ]?(\\d+)/);
+    const promo=id.match(/^EP[-_ ]?([0-9]+)/);
     if(promo)return {season:Number.MAX_SAFE_INTEGER-1,number:Number(promo[1]),kind:1};
     return {season:Number.MAX_SAFE_INTEGER,number:0,kind:2};
   };
