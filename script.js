@@ -664,12 +664,17 @@ function groupSimilarNamedCards(source){
     return sequence.every(Boolean)&&sequence[0]==="full"&&sequence[1]==="premium"&&sequence[2]==="full"&&sequence[3]==="premium";
   };
   // ER은 같은 타입(큐트/쿨/팝/섹시)의 두 장을 한 묶음으로 처리합니다.
-  const isERCard=card=>normalize(card.grade)==="er";
+  const isERCard=card=>/^er[★☆]?$/.test(normalize(card.grade));
   const sameERType=(a,b)=>normalize(a.type)===normalize(b.type);
+  const isERPair=(a,b)=>{
+    if(!a||!b||seasonOf(a)!==seasonOf(b))return false;
+    if(!isERCard(a)||!isERCard(b)||!sameERType(a,b))return false;
+    return baseId(a).toUpperCase()===baseId(b).toUpperCase()
+      &&!isStarred(a)&&isStarred(b);
+  };
   const isERPairAt=start=>{
     if(start+2>source.length||!sameSeason(start,2))return false;
-    const first=source[start],second=source[start+1];
-    return isERCard(first)&&isERCard(second)&&sameERType(first,second);
+    return isERPair(source[start],source[start+1]);
   };
   const isOnepieceShoesERSetAt=start=>{
     if(start+4>source.length||!sameSeason(start,4))return false;
@@ -777,24 +782,16 @@ function groupSimilarNamedCards(source){
     source.splice(Math.min(position,source.length),0,...set);
   });
 
-  // ER 카드가 다른 카드 사이에 있어도 같은 탄/타입의 두 장을 먼저 모아 연속 배치합니다.
-  const erGroups=new Map();
+  // ER은 같은 카드 번호의 일반 카드와 ★ 카드만 한 쌍으로 묶습니다.
+  // 다른 카드 사이에 떨어져 있어도 번호가 같은 ER/ER★를 찾아 나란히 배치합니다.
+  const erPairs=[];
   source.forEach(card=>{
-    if(!isERCard(card))return;
-    const key=seasonOf(card)+"::"+normalize(card.type);
-    if(!erGroups.has(key))erGroups.set(key,[]);
-    erGroups.get(key).push(card);
+    if(!isERCard(card)||isStarred(card))return;
+    const star=source.find(candidate=>candidate!==card&&isERPair(card,candidate));
+    if(!star)return;
+    erPairs.push({cards:[card,star],position:Math.min(source.indexOf(card),source.indexOf(star))});
   });
-  const reorderedERPairs=[];
-  erGroups.forEach(group=>{
-    for(let i=0;i+1<group.length;i+=2){
-      const pair=group.slice(i,i+2);
-      if(pair.length!==2)continue;
-      const positions=pair.map(card=>source.indexOf(card));
-      reorderedERPairs.push({cards:pair,position:Math.min(...positions)});
-    }
-  });
-  reorderedERPairs.sort((a,b)=>b.position-a.position).forEach(({cards:pair,position})=>{
+  erPairs.sort((a,b)=>b.position-a.position).forEach(({cards:pair,position})=>{
     if(source.indexOf(pair[0])+1===source.indexOf(pair[1]))return;
     source=source.filter(item=>!pair.includes(item));
     source.splice(Math.min(position,source.length),0,...pair);
