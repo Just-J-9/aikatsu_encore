@@ -797,6 +797,35 @@ function groupSimilarNamedCards(source){
     source.splice(Math.min(position,source.length),0,...pair);
   });
 
+  // 연속 번호의 ER/ER★ 두 쌍은 네 장 전체를 하나의 페이지 가족으로 고정합니다.
+  // 예: E2-40, E2-40★, E2-41, E2-41★ / E2-64, E2-64★, E2-65, E2-65★
+  const erFourCardSets=[];
+  const usedERSetCards=new Set();
+  source.forEach(card=>{
+    if(!isERCard(card)||isStarred(card)||usedERSetCards.has(card))return;
+    const parts=idParts(card);
+    if(parts.kind!==0)return;
+    const current=cardByBaseId.get(baseId(card).toUpperCase())||[];
+    const nextId="E"+parts.season+"-"+String(parts.number+1).padStart(String(parts.number).length,"0");
+    const next=cardByBaseId.get(nextId.toUpperCase())||cardByBaseId.get(("E"+parts.season+"-"+(parts.number+1)).toUpperCase())||[];
+    const normalCurrent=current.find(item=>isERCard(item)&&!isStarred(item));
+    const starCurrent=current.find(item=>isERCard(item)&&isStarred(item));
+    const normalNext=next.find(item=>isERCard(item)&&!isStarred(item));
+    const starNext=next.find(item=>isERCard(item)&&isStarred(item));
+    const set=[normalCurrent,starCurrent,normalNext,starNext];
+    if(set.some(item=>!item))return;
+    if(!set.every(item=>seasonOf(item)===seasonOf(card)&&normalize(item.type)===normalize(card.type)))return;
+    const position=Math.min(...set.map(item=>source.indexOf(item)));
+    erFourCardSets.push({cards:set,position});
+    set.forEach(item=>usedERSetCards.add(item));
+  });
+  erFourCardSets.sort((a,b)=>b.position-a.position).forEach(({cards:set,position})=>{
+    source=source.filter(item=>!set.includes(item));
+    source.splice(Math.min(position,source.length),0,...set);
+    const key=seasonOf(set[0])+"::er-four-card-set::"+baseId(set[0])+"::"+baseId(set[2]);
+    set.forEach(item=>familyByCard.set(item,key));
+  });
+
   while(index<source.length){
     if(familyByCard.has(source[index])){
       index++;
