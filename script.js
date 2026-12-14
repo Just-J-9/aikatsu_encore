@@ -694,6 +694,30 @@ function groupSimilarNamedCards(source){
     setCards.forEach(card=>familyByCard.set(card,key));
   });
 
+  // E1-30 / E1-30★ / E1-31 / E1-31★은 등급 정렬과 무관하게 반드시 한 세트로 묶습니다.
+  // ID의 공백, 하이픈/언더바, ★/☆ 표기 차이를 정규화해 카드를 찾습니다.
+  const normalizedNumberedId=value=>{
+    const raw=String(value??"").normalize("NFKC").trim().replace(/\\s+/g,"");
+    const match=raw.match(/^E(\\d+)[-_](\\d+)([★☆])?$/i);
+    return match?{base:"E"+Number(match[1])+"-"+Number(match[2]),star:!!match[3]}:null;
+  };
+  const requiredStarSet=[
+    {base:"E1-30",star:false},
+    {base:"E1-30",star:true},
+    {base:"E1-31",star:false},
+    {base:"E1-31",star:true}
+  ].map(target=>source.find(card=>{
+    const parsed=normalizedNumberedId(card.id);
+    return parsed&&parsed.base===target.base&&parsed.star===target.star;
+  }));
+  if(requiredStarSet.every(Boolean)){
+    const firstPosition=Math.min(...requiredStarSet.map(card=>source.indexOf(card)));
+    source=source.filter(card=>!requiredStarSet.includes(card));
+    source.splice(firstPosition,0,...requiredStarSet);
+    const key="1탄::E1-30-E1-31-star-set";
+    requiredStarSet.forEach(card=>familyByCard.set(card,key));
+  }
+
   // 연속된 두 카드 번호의 일반/★ 카드를 찾아 올바른 순서로 재배치합니다.
   // 등급별 기존 정렬 때문에 ★ 카드가 뒤로 밀려도 네 장을 연속 배치합니다.
   const starPairSetAt=start=>{
