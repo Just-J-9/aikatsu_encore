@@ -683,6 +683,7 @@ function groupSimilarNamedCards(source){
     ["상의","하의","액세서리"],
     ["원피스","상의","하의","슈즈"],
     ["상의","하의","슈즈","원피스"],
+    ["원피스","슈즈","액세서리"],
     ["원피스","슈즈","원피스","슈즈"]
   ];
   let index=0;
@@ -774,6 +775,29 @@ function groupSimilarNamedCards(source){
   reorderedStarSets.sort((a,b)=>a.position-b.position).forEach(({cards:set,position})=>{
     source=source.filter(item=>!set.includes(item));
     source.splice(Math.min(position,source.length),0,...set);
+  });
+
+  // ER 카드가 다른 카드 사이에 있어도 같은 탄/타입의 두 장을 먼저 모아 연속 배치합니다.
+  const erGroups=new Map();
+  source.forEach(card=>{
+    if(!isERCard(card))return;
+    const key=seasonOf(card)+"::"+normalize(card.type);
+    if(!erGroups.has(key))erGroups.set(key,[]);
+    erGroups.get(key).push(card);
+  });
+  const reorderedERPairs=[];
+  erGroups.forEach(group=>{
+    for(let i=0;i+1<group.length;i+=2){
+      const pair=group.slice(i,i+2);
+      if(pair.length!==2)continue;
+      const positions=pair.map(card=>source.indexOf(card));
+      reorderedERPairs.push({cards:pair,position:Math.min(...positions)});
+    }
+  });
+  reorderedERPairs.sort((a,b)=>b.position-a.position).forEach(({cards:pair,position})=>{
+    if(source.indexOf(pair[0])+1===source.indexOf(pair[1]))return;
+    source=source.filter(item=>!pair.includes(item));
+    source.splice(Math.min(position,source.length),0,...pair);
   });
 
   while(index<source.length){
