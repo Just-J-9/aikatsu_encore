@@ -697,8 +697,8 @@ function groupSimilarNamedCards(source){
   // E1-30 / E1-30★ / E1-31 / E1-31★은 등급 정렬과 무관하게 반드시 한 세트로 묶습니다.
   // ID의 공백, 하이픈/언더바, ★/☆ 표기 차이를 정규화해 카드를 찾습니다.
   const normalizedNumberedId=value=>{
-    const raw=String(value??"").normalize("NFKC").trim().replace(/\\s+/g,"");
-    const match=raw.match(/^E(\\d+)[-_](\\d+)([★☆])?$/i);
+    const raw=String(value??"").normalize("NFKC").trim().replace(/\s+/g,"");
+    const match=raw.match(/^E(\d+)[-_](\d+)([★☆])?$/i);
     return match?{base:"E"+Number(match[1])+"-"+Number(match[2]),star:!!match[3]}:null;
   };
   const requiredStarSet=[
