@@ -610,12 +610,24 @@ function groupSimilarNamedCards(source){
     if(promo)return {season:Number.MAX_SAFE_INTEGER-1,number:Number(promo[1]),kind:1};
     return {season:Number.MAX_SAFE_INTEGER,number:0,kind:2};
   };
+  const isPRCard=card=>normalize(card.grade)==="pr";
+  const rangeOf=card=>{
+    const parts=idParts(card);
+    return parts.kind===0?Math.floor((parts.number-1)/4):0;
+  };
   source=[...source].sort((a,b)=>{
     const pa=idParts(a),pb=idParts(b);
     if(pa.season!==pb.season)return pa.season-pb.season;
     if(pa.kind!==pb.kind)return pa.kind-pb.kind;
-    // 기본 정렬은 카드 번호순이며, 같은 카드 번호의 ★만 바로 뒤에 둡니다.
-    // 일반 번호를 모두 나열한 뒤 ★ 번호를 모으는 방식은 ER 전용 처리에서만 수행합니다.
+    // PR은 기존 4장 단위 묶음 순서를 유지합니다:
+    // 각 묶음 안에서 일반 번호 4장 다음에 해당 ★ 카드 4장을 나열합니다.
+    if(isPRCard(a)&&isPRCard(b)){
+      const rangeOrder=rangeOf(a)-rangeOf(b);
+      if(rangeOrder!==0)return rangeOrder;
+      const starOrder=Number(isStarred(a))-Number(isStarred(b));
+      if(starOrder!==0)return starOrder;
+    }
+    // ER 등 나머지 등급은 카드 번호순이며 같은 번호의 ★만 바로 뒤에 둡니다.
     const idOrder=baseId(a).localeCompare(baseId(b),"en",{numeric:true,sensitivity:"base"});
     if(idOrder!==0)return idOrder;
     return Number(isStarred(a))-Number(isStarred(b));
