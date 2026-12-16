@@ -633,6 +633,34 @@ function groupSimilarNamedCards(source){
     return Number(isStarred(a))-Number(isStarred(b));
   });
 
+  // PR은 비교 함수에서 다른 등급과 섞어 정렬하지 않고, 정렬 후 4장 단위로 묶어 재배치합니다.
+  // 예: E1-33~36 일반 카드 4장 다음에 E1-33★~36★를 배치합니다.
+  const prBuckets=new Map();
+  source.forEach(card=>{
+    if(normalize(card.grade)!=="pr")return;
+    const parts=idParts(card);
+    if(parts.kind!==0)return;
+    const key=parts.season+"::"+Math.floor((parts.number-1)/4);
+    if(!prBuckets.has(key))prBuckets.set(key,{season:parts.season,start:Math.floor((parts.number-1)/4)*4+1,cards:[]});
+    prBuckets.get(key).cards.push(card);
+  });
+  [...prBuckets.values()].sort((a,b)=>b.start-a.start).forEach(bucket=>{
+    const ordered=[];
+    for(let n=bucket.start;n<bucket.start+4;n++){
+      const base="E"+bucket.season+"-"+String(n).padStart(String(bucket.start).length,"0");
+      const normal=source.find(card=>baseId(card).toUpperCase()===base.toUpperCase()&&!isStarred(card)&&normalize(card.grade)==="pr");
+      const star=source.find(card=>baseId(card).toUpperCase()===base.toUpperCase()&&isStarred(card)&&normalize(card.grade)==="pr");
+      if(normal)ordered.push(normal);
+      if(star)ordered.push(star);
+    }
+    if(ordered.length<2)return;
+    // 해당 PR 묶음의 모든 카드를 기존 위치에서 제거한 뒤, 가장 앞선 위치에 원하는 순서로 삽입합니다.
+    const members=new Set(ordered);
+    const position=Math.min(...ordered.map(card=>source.indexOf(card)));
+    source=source.filter(card=>!members.has(card));
+    source.splice(Math.min(position,source.length),0,...ordered);
+  });
+
   const seasonOf=card=>card.registered?"등록된 카드":seasonForId(card.id);
   const categoryOf=card=>{
     const category=normalize(card.category);
