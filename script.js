@@ -645,14 +645,16 @@ function groupSimilarNamedCards(source){
     prBuckets.get(key).cards.push(card);
   });
   [...prBuckets.values()].sort((a,b)=>b.start-a.start).forEach(bucket=>{
-    const ordered=[];
+    const normals=[];
+    const stars=[];
     for(let n=bucket.start;n<bucket.start+4;n++){
       const base="E"+bucket.season+"-"+String(n).padStart(String(bucket.start).length,"0");
       const normal=source.find(card=>baseId(card).toUpperCase()===base.toUpperCase()&&!isStarred(card)&&normalize(card.grade)==="pr");
       const star=source.find(card=>baseId(card).toUpperCase()===base.toUpperCase()&&isStarred(card)&&normalize(card.grade)==="pr");
-      if(normal)ordered.push(normal);
-      if(star)ordered.push(star);
+      if(normal)normals.push(normal);
+      if(star)stars.push(star);
     }
+    const ordered=[...normals,...stars];
     if(ordered.length<2)return;
     // 해당 PR 묶음의 모든 카드를 기존 위치에서 제거한 뒤, 가장 앞선 위치에 원하는 순서로 삽입합니다.
     const members=new Set(ordered);
