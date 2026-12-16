@@ -743,6 +743,8 @@ function groupSimilarNamedCards(source){
   const starPairSetAt=start=>{
     if(start+4>source.length||!sameSeason(start,4))return false;
     const a=source.slice(start,start+4);
+    // 일반 번호/★ 번호의 4장 묶음은 ER 카드에만 적용합니다.
+    if(!a.every(isERCard)||!a.every(card=>sameERType(card,a[0])))return false;
     const ids=a.map(baseId);
     const flags=a.map(isStarred);
     if(flags[0]||!flags[1]||flags[2]||!flags[3])return false;
@@ -760,6 +762,8 @@ function groupSimilarNamedCards(source){
   const consumedStarCards=new Set();
   source.forEach(card=>{
     if(consumedStarCards.has(card))return;
+    // PR 등급은 일반 번호/★ 번호 재배열 대상이 아닙니다. ER만 처리합니다.
+    if(!isERCard(card)||isStarred(card))return;
     const parts=idParts(card);
     if(parts.kind!==0) return;
     const nextId="E"+parts.season+"-"+String(parts.number+1).padStart(String(parts.number).length,"0");
