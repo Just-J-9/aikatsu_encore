@@ -600,8 +600,8 @@ function registeredCardsForBinder(){
 // 이름의 공통 단어와 반복되는 2장 패턴을 기준으로 코디 세트를 묶습니다.
 // 카드 번호 순서와 지정된 카테고리 코디 패턴을 기준으로 페이지 세트를 구성합니다.
 function groupSimilarNamedCards(source){
-  const isStarred=card=>String(card.id||"").trim().endsWith("★");
-  const baseId=card=>String(card.id||"").trim().replace(/★$/,"");
+  const isStarred=card=>/[★☆]$/.test(String(card.id||"").normalize("NFKC").trim());
+  const baseId=card=>String(card.id||"").normalize("NFKC").trim().replace(/[★☆]$/,"");
   const idParts=card=>{
     const id=baseId(card).toUpperCase();
     const match=id.match(/^E([0-9]+)[-_]([0-9]+)/);
@@ -621,34 +621,28 @@ function groupSimilarNamedCards(source){
     return Number(isStarred(a))-Number(isStarred(b));
   });
 
-  // PR은 비교 함수에서 다른 등급과 섞어 정렬하지 않고, 정렬 후 4장 단위로 묶어 재배치합니다.
-  // 예: E1-33~36 일반 카드 4장 다음에 E1-33★~36★를 배치합니다.
+  // PR의 ★는 번호별 짝이 아니라 1~4, 5~8처럼 4장 단위 묶음의 반복입니다.
+  // 각 묶음은 일반 카드 전체를 먼저, 같은 범위의 ★ 카드를 뒤에 번호순으로 배치합니다.
   const prBuckets=new Map();
-  source.forEach(card=>{
+  source.forEach((card,index)=>{
     if(normalize(card.grade)!=="pr")return;
     const parts=idParts(card);
     if(parts.kind!==0)return;
-    const key=parts.season+"::"+Math.floor((parts.number-1)/4);
-    if(!prBuckets.has(key))prBuckets.set(key,{season:parts.season,start:Math.floor((parts.number-1)/4)*4+1,cards:[]});
-    prBuckets.get(key).cards.push(card);
+    const start=Math.floor((parts.number-1)/4)*4+1;
+    const key=parts.season+"::"+start;
+    if(!prBuckets.has(key))prBuckets.set(key,{season:parts.season,start,position:index,normals:[],stars:[]});
+    const bucket=prBuckets.get(key);
+    bucket.position=Math.min(bucket.position,index);
+    (isStarred(card)?bucket.stars:bucket.normals).push(card);
   });
-  [...prBuckets.values()].sort((a,b)=>b.start-a.start).forEach(bucket=>{
-    const normals=[];
-    const stars=[];
-    for(let n=bucket.start;n<bucket.start+4;n++){
-      const base="E"+bucket.season+"-"+String(n).padStart(String(bucket.start).length,"0");
-      const normal=source.find(card=>baseId(card).toUpperCase()===base.toUpperCase()&&!isStarred(card)&&normalize(card.grade)==="pr");
-      const star=source.find(card=>baseId(card).toUpperCase()===base.toUpperCase()&&isStarred(card)&&normalize(card.grade)==="pr");
-      if(normal)normals.push(normal);
-      if(star)stars.push(star);
-    }
-    const ordered=[...normals,...stars];
+  // 원래 위치가 뒤인 묶음부터 옮겨 앞쪽 묶음의 위치가 밀리지 않게 합니다.
+  [...prBuckets.values()].sort((a,b)=>b.position-a.position).forEach(bucket=>{
+    const byNumber=(a,b)=>idParts(a).number-idParts(b).number;
+    const ordered=[...bucket.normals.sort(byNumber),...bucket.stars.sort(byNumber)];
     if(ordered.length<2)return;
-    // 해당 PR 묶음의 모든 카드를 기존 위치에서 제거한 뒤, 가장 앞선 위치에 원하는 순서로 삽입합니다.
     const members=new Set(ordered);
-    const position=Math.min(...ordered.map(card=>source.indexOf(card)));
     source=source.filter(card=>!members.has(card));
-    source.splice(Math.min(position,source.length),0,...ordered);
+    source.splice(Math.min(bucket.position,source.length),0,...ordered);
   });
 
   const seasonOf=card=>card.registered?"등록된 카드":seasonForId(card.id);
@@ -735,89 +729,30 @@ function groupSimilarNamedCards(source){
     setCards.forEach(card=>familyByCard.set(card,key));
   });
 
-  // E1-30 / E1-30★ / E1-31 / E1-31★은 등급 정렬과 무관하게 반드시 한 세트로 묶습니다.
-  // ID의 공백, 하이픈/언더바, ★/☆ 표기 차이를 정규화해 카드를 찾습니다.
-  const normalizedNumberedId=value=>{
-    const raw=String(value??"").normalize("NFKC").trim().replace(/\s+/g,"");
-    const match=raw.match(/^E(\d+)[-_](\d+)([★☆])?$/i);
-    return match?{base:"E"+Number(match[1])+"-"+Number(match[2]),star:!!match[3]}:null;
-  };
-  const requiredStarSet=[
-    {base:"E1-30",star:false},
-    {base:"E1-30",star:true},
-    {base:"E1-31",star:false},
-    {base:"E1-31",star:true}
-  ].map(target=>source.find(card=>{
-    const parsed=normalizedNumberedId(card.id);
-    return parsed&&parsed.base===target.base&&parsed.star===target.star;
-  }));
-  if(requiredStarSet.every(Boolean)){
-    const firstPosition=Math.min(...requiredStarSet.map(card=>source.indexOf(card)));
-    source=source.filter(card=>!requiredStarSet.includes(card));
-    source.splice(firstPosition,0,...requiredStarSet);
-    const key="1탄::E1-30-E1-31-star-set";
-    requiredStarSet.forEach(card=>familyByCard.set(card,key));
-  }
-
-  // 연속된 두 카드 번호의 일반/★ 카드를 찾아 올바른 순서로 재배치합니다.
-  // 등급별 기존 정렬 때문에 ★ 카드가 뒤로 밀려도 네 장을 연속 배치합니다.
-  const starPairSetAt=start=>{
-    if(start+4>source.length||!sameSeason(start,4))return false;
-    const a=source.slice(start,start+4);
-    // 일반 번호/★ 번호의 4장 묶음은 ER 카드에만 적용합니다.
-    if(!a.every(isERCard)||!a.every(card=>sameERType(card,a[0])))return false;
-    const ids=a.map(baseId);
-    const flags=a.map(isStarred);
-    if(flags[0]||!flags[1]||flags[2]||!flags[3])return false;
-    if(ids[0]!==ids[1]||ids[2]!==ids[3])return false;
-    const first=idParts(a[0]),second=idParts(a[2]);
-    return first.kind===second.kind&&first.season===second.season&&second.number===first.number+1;
-  };
+  // 카드 번호별 인덱스. 등급과 타입을 확인해 ER 카드만 별도로 짝짓습니다.
   const cardByBaseId=new Map();
   source.forEach(card=>{
     const key=baseId(card).toUpperCase();
     if(!cardByBaseId.has(key))cardByBaseId.set(key,[]);
     cardByBaseId.get(key).push(card);
   });
-  const reorderedStarSets=[];
-  const consumedStarCards=new Set();
-  source.forEach(card=>{
-    if(consumedStarCards.has(card))return;
-    // PR 등급은 일반 번호/★ 번호 재배열 대상이 아닙니다. ER만 처리합니다.
-    if(!isERCard(card)||isStarred(card))return;
-    const parts=idParts(card);
-    if(parts.kind!==0) return;
-    const nextId="E"+parts.season+"-"+String(parts.number+1).padStart(String(parts.number).length,"0");
-    const current=cardByBaseId.get(baseId(card).toUpperCase())||[];
-    const next=cardByBaseId.get(nextId)||cardByBaseId.get(("E"+parts.season+"-"+(parts.number+1)).toUpperCase())||[];
-    const normalCurrent=current.find(item=>!isStarred(item));
-    const starCurrent=current.find(isStarred);
-    const normalNext=next.find(item=>!isStarred(item));
-    const starNext=next.find(isStarred);
-    if(normalCurrent&&starCurrent&&normalNext&&starNext){
-      const set=[normalCurrent,starCurrent,normalNext,starNext];
-      if(set.every(item=>seasonOf(item)===seasonOf(card))){
-        reorderedStarSets.push({cards:set,position:Math.min(...set.map(item=>source.indexOf(item)))});
-        set.forEach(item=>consumedStarCards.add(item));
-      }
-    }
-  });
-  reorderedStarSets.sort((a,b)=>a.position-b.position).forEach(({cards:set,position})=>{
-    source=source.filter(item=>!set.includes(item));
-    source.splice(Math.min(position,source.length),0,...set);
-  });
 
-  // ER은 같은 카드 번호의 일반 카드와 ★ 카드만 한 쌍으로 묶습니다.
-  // 다른 카드 사이에 떨어져 있어도 번호가 같은 ER/ER★를 찾아 나란히 배치합니다.
+  // ER은 반드시 번호별 일반 카드 → 같은 번호의 ★ 카드 순서로 나열합니다.
+  // 여러 ER 쌍을 옮길 때 위치가 밀리지 않도록 원래 위치의 뒤쪽 쌍부터 처리합니다.
   const erPairs=[];
+  const erPairKeys=new Set();
   source.forEach(card=>{
     if(!isERCard(card)||isStarred(card))return;
-    const star=source.find(candidate=>candidate!==card&&isERPair(card,candidate));
+    const star=(cardByBaseId.get(baseId(card).toUpperCase())||[])
+      .find(candidate=>candidate!==card&&isERCard(candidate)&&isStarred(candidate)
+        &&sameERType(card,candidate)&&seasonOf(card)===seasonOf(candidate));
     if(!star)return;
+    const key=baseId(card).toUpperCase()+"::"+normalize(card.type);
+    if(erPairKeys.has(key))return;
+    erPairKeys.add(key);
     erPairs.push({cards:[card,star],position:Math.min(source.indexOf(card),source.indexOf(star))});
   });
   erPairs.sort((a,b)=>b.position-a.position).forEach(({cards:pair,position})=>{
-    if(source.indexOf(pair[0])+1===source.indexOf(pair[1]))return;
     source=source.filter(item=>!pair.includes(item));
     source.splice(Math.min(position,source.length),0,...pair);
   });
