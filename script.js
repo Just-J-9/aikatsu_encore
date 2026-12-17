@@ -628,6 +628,8 @@ function groupSimilarNamedCards(source){
   // 사용자가 지정한 코디 세트는 카드 번호 범위가 PR의 4장 단위 경계와 달라도 한 페이지에 모읍니다.
   const explicitCoordSets=[
     {ids:["E1-71","E1-72","E1-73","E1-74"],starred:false},
+    {ids:["E1-75","E1-76","E1-77","E1-78"],starred:false},
+    {ids:["E1-79","E1-80","E1-81","E1-82"],starred:false},
     {ids:["E2-42","E2-43","E2-44","E2-45"],starred:false},
     {ids:["E2-42","E2-43","E2-44","E2-45"],starred:true},
     {ids:["E2-66","E2-67","E2-68","E2-69"],starred:false},
