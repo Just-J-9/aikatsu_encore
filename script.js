@@ -624,9 +624,37 @@ function groupSimilarNamedCards(source){
   // PR의 ★는 번호별 짝이 아니라 1~4, 5~8처럼 4장 단위 묶음의 반복입니다.
   // 각 묶음은 일반 카드 전체를 먼저, 같은 범위의 ★ 카드를 뒤에 번호순으로 배치합니다.
   const familyByCard=new Map();
+
+  // 사용자가 지정한 코디 세트는 카드 번호 범위가 PR의 4장 단위 경계와 달라도 한 페이지에 모읍니다.
+  const explicitCoordSets=[
+    {ids:["E1-71","E1-72","E1-73","E1-74"],starred:false},
+    {ids:["E2-42","E2-43","E2-44","E2-45"],starred:false},
+    {ids:["E2-42","E2-43","E2-44","E2-45"],starred:true},
+    {ids:["E2-66","E2-67","E2-68","E2-69"],starred:false},
+    {ids:["E2-66","E2-67","E2-68","E2-69"],starred:true}
+  ];
+  const coordCategoryOrder=["상의","하의","슈즈","액세서리"];
+  const explicitGroups=[];
+  explicitCoordSets.forEach((set,setIndex)=>{
+    const members=set.ids.map(id=>source.find(card=>
+      baseId(card).toUpperCase()===id.toUpperCase()&&isStarred(card)===set.starred
+    ));
+    if(members.some(card=>!card))return;
+    const ordered=[...members].sort((a,b)=>{
+      const rank=card=>{const category=normalize(card.category)==="악세서리"?"액세서리":normalize(card.category);return coordCategoryOrder.indexOf(category);};
+      return rank(a)-rank(b)||idParts(a).number-idParts(b).number;
+    });
+    explicitGroups.push({cards:ordered,position:Math.min(...members.map(card=>source.indexOf(card))),key:"explicit-coord-set::"+setIndex});
+  });
+  explicitGroups.sort((a,b)=>b.position-a.position).forEach(({cards:members,position,key})=>{
+    source=source.filter(card=>!members.includes(card));
+    source.splice(Math.min(position,source.length),0,...members);
+    members.forEach(card=>familyByCard.set(card,key));
+  });
+
   const prBuckets=new Map();
   source.forEach((card,index)=>{
-    if(normalize(card.grade)!=="pr")return;
+    if(familyByCard.has(card)||normalize(card.grade)!=="pr")return;
     const parts=idParts(card);
     if(parts.kind!==0)return;
     const start=Math.floor((parts.number-1)/4)*4+1;
