@@ -652,7 +652,7 @@ function groupSimilarNamedCards(source){
   };
   const familyByCard=new Map();
   const sameSeason=(start,length)=>source.slice(start,start+length).every(card=>seasonOf(card)===seasonOf(source[start]));
-  const categories=source.map(categoryOf);
+  let categories=source.map(categoryOf);
   const nameWords=card=>{
     const value=String(card.nameKo||card.nameJa||"").normalize("NFKC").toLowerCase();
     return new Set(value.split(/[\s·・,，\/()[\]{}「」『』]+/).map(word=>word.replace(/[“”"'’]/g,"").trim()).filter(word=>word.length>=2));
@@ -786,6 +786,9 @@ function groupSimilarNamedCards(source){
     set.forEach(item=>familyByCard.set(item,key));
   });
 
+  // 앞선 세트 재배치가 끝났으므로 카테고리 목록도 최종 카드 순서에 맞춰 갱신합니다.
+  categories=source.map(categoryOf);
+
   while(index<source.length){
     if(familyByCard.has(source[index])){
       index++;
@@ -801,11 +804,6 @@ function groupSimilarNamedCards(source){
     if(isERPairAt(index)){
       assignFamily(index,2);
       index+=2;
-      continue;
-    }
-    if(starPairSetAt(index)){
-      assignFamily(index,4);
-      index+=4;
       continue;
     }
     if(matchesFullCoordPattern(index)){
