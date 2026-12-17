@@ -638,11 +638,21 @@ function groupSimilarNamedCards(source){
   // 원래 위치가 뒤인 묶음부터 옮겨 앞쪽 묶음의 위치가 밀리지 않게 합니다.
   [...prBuckets.values()].sort((a,b)=>b.position-a.position).forEach(bucket=>{
     const byNumber=(a,b)=>idParts(a).number-idParts(b).number;
-    const ordered=[...bucket.normals.sort(byNumber),...bucket.stars.sort(byNumber)];
+    const normals=bucket.normals.sort(byNumber);
+    const stars=bucket.stars.sort(byNumber);
+    const ordered=[...normals,...stars];
     if(ordered.length<2)return;
     const members=new Set(ordered);
     source=source.filter(card=>!members.has(card));
     source.splice(Math.min(bucket.position,source.length),0,...ordered);
+
+    // PR 카드 번호 4장 묶음은 일반 카드 4장과 ★ 카드 4장을 각각 한 페이지에 고정합니다.
+    // 악세서리의 타입/분류가 앞 카드와 달라도 페이지 중간에서 밀려나지 않도록 가족 키를 부여합니다.
+    [normals,stars].forEach((pageCards,pageIndex)=>{
+      if(!pageCards.length)return;
+      const familyKey=bucket.season+"::pr-page-set::"+bucket.start+"::"+pageIndex;
+      pageCards.forEach(card=>familyByCard.set(card,familyKey));
+    });
   });
 
   const seasonOf=card=>card.registered?"등록된 카드":seasonForId(card.id);
