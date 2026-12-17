@@ -623,6 +623,7 @@ function groupSimilarNamedCards(source){
 
   // PR의 ★는 번호별 짝이 아니라 1~4, 5~8처럼 4장 단위 묶음의 반복입니다.
   // 각 묶음은 일반 카드 전체를 먼저, 같은 범위의 ★ 카드를 뒤에 번호순으로 배치합니다.
+  const familyByCard=new Map();
   const prBuckets=new Map();
   source.forEach((card,index)=>{
     if(normalize(card.grade)!=="pr")return;
@@ -660,7 +661,7 @@ function groupSimilarNamedCards(source){
     const category=normalize(card.category);
     return category==="악세서리"?"액세서리":category;
   };
-  const familyByCard=new Map();
+
   const sameSeason=(start,length)=>source.slice(start,start+length).every(card=>seasonOf(card)===seasonOf(source[start]));
   let categories=source.map(categoryOf);
   const nameWords=card=>{
